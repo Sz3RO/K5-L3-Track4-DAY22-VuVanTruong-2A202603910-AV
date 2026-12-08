@@ -38,10 +38,12 @@ So ở cùng khoảng cách 0,5 m, ground 0,15 m, easy, trung bình seed 0–4 (
 
 | Thuật toán | Khoảng cách (m) | P | R | mean IoU | ms/frame |
 |---|---|---|---|---|---|
-| grid | 0,5 | 0,0851 | 0,7604 | 0,8253 | 21,5 (sweep); p50 30,8 ở cell 0,3 mặc định |
-| dbscan | 0,5 | 0,0753 | 0,8229 | 0,6737 | 57,0 (sweep); p50 60,4 ở eps 0,5 mặc định |
+| grid | 0,5 | 0,0851 | 0,7604 | 0,8253 | 21,5 |
+| dbscan | 0,5 | 0,0753 | 0,8229 | 0,6737 | 57,0 |
 
-Nhận xét: **Grid nhanh hơn khoảng 2–2,7 lần** (21,5 so với 57,0 ms/frame). Grid chỉ băm điểm vào ô và union-find trên các ô bị chiếm, nên chi phí xấp xỉ O(n). DBSCAN phải truy vấn láng giềng bán kính eps cho từng điểm bằng KD-tree, rồi loang BFS. Với cùng giá trị 0,5 m thì hai thuật toán không tương đương: grid cell 0,5 kèm reach 1 nối được các điểm cách nhau tới khoảng 1 m, nên gộp mạnh hơn (IoU cao hơn, recall thấp hơn). DBSCAN eps 0,5 thì gần với grid cell 0,3 hơn (easy: R 0,8229 so với 0,8303, IoU 0,6737 so với 0,6284). Ở mức chất lượng gần nhau, DBSCAN chậm hơn gần gấp đôi, ví dụ hard: DBSCAN eps 0,8 cho R 0,5833, IoU 0,6787, 94,7 ms, còn grid 0,5 cho R 0,5721, IoU 0,6892, 31,4 ms. DBSCAN có lợi thế loại được điểm nhiễu lẻ (noise, `min_pts`), nhưng trên dữ liệu này lợi thế đó không bù được chi phí thời gian. Trên CPU, grid là lựa chọn hợp lý hơn.
+(ms/frame lấy từ sweep cho đúng cấu hình 0,5 m. Riêng độ trễ của cấu hình mặc định, `latency` easy p50: grid cell 0,3 là 30,8 ms, DBSCAN eps 0,5 là 60,4 ms.)
+
+Nhận xét: **Grid nhanh hơn khoảng 2–2,7 lần** (21,5 so với 57,0 ms/frame). Grid chỉ băm điểm vào ô và union-find trên các ô bị chiếm, nên chi phí xấp xỉ O(n). DBSCAN phải truy vấn láng giềng bán kính eps cho từng điểm bằng KD-tree, rồi loang BFS. Với cùng giá trị 0,5 m thì hai thuật toán không tương đương: grid cell 0,5 kèm reach 1 nối được các điểm cách nhau tới khoảng 1 m, nên gộp mạnh hơn (IoU cao hơn, recall thấp hơn). DBSCAN eps 0,5 thì gần với grid cell 0,3 hơn (easy: R 0,8229 so với 0,8303, IoU 0,6737 so với 0,6284). Ở mức chất lượng gần nhau, DBSCAN chậm hơn khoảng 3 lần, ví dụ hard: DBSCAN eps 0,8 cho R 0,5833, IoU 0,6787, 94,7 ms, còn grid 0,5 cho R 0,5721, IoU 0,6892, 31,4 ms. DBSCAN có lợi thế loại được điểm nhiễu lẻ (noise, `min_pts`), nhưng trên dữ liệu này lợi thế đó không bù được chi phí thời gian. Trên CPU, grid là lựa chọn hợp lý hơn.
 
 ## 4. L-shape và hộp thẳng trục (AABB)
 
@@ -50,7 +52,7 @@ Nhận xét: **Grid nhanh hơn khoảng 2–2,7 lần** (21,5 so với 57,0 ms/f
 | easy | 0,6298 | 0,6077 |
 | hard | 0,4849 | 0,4859 |
 
-Khi nào L-shape không giúp: L-shape chỉ có lợi khi cụm thể hiện rõ **hai cạnh vuông góc** của xe và xe quay lệch trục. Khi đó AABB phình to theo cả hai phương còn L-shape bám đúng hướng. Ở easy, lợi thế chỉ là +0,022 vì nhiều xe đi dọc đường (yaw ≈ 0, AABB đã đúng). Ở hard, L-shape không giúp gì (0,4849 so với 0,4859), vì: (1) nhiễu 6 cm làm tiêu chí closeness chọn sai góc; (2) xe xa hoặc bị che chỉ thấy một cạnh, hoặc cụm quá thưa, nên góc tìm được là ngẫu nhiên; (3) khi cụm bị gộp hoặc tách sai (lỗi chính ở Q1), hình dạng hộp nào cũng sai, nên cách khớp hộp không còn quan trọng.
+Khi nào L-shape không giúp: L-shape chỉ có lợi khi cụm thể hiện rõ **hai cạnh vuông góc** của xe và xe quay lệch trục. Khi đó AABB phình to theo cả hai phương còn L-shape bám đúng hướng. Ở easy, lợi thế chỉ là +0,022 vì nhiều xe đi dọc đường (yaw ≈ 0, AABB đã đúng). Ở hard, L-shape không giúp gì (0,4849 so với 0,4859), vì: (1) nhiễu 6 cm làm tiêu chí closeness chọn sai góc; (2) xe xa hoặc bị che chỉ thấy một cạnh, hoặc cụm quá thưa, nên góc tìm được là ngẫu nhiên; (3) khi cụm bị gộp hoặc tách sai (lỗi chính ở Q1), hình dạng hộp nào cũng sai, nên cách khớp hộp không còn quan trọng. Bằng chứng: ở hard, L-shape có 360 TP và AABB có 361 TP, mIoU chênh 0,001, tức không khác biệt có ý nghĩa. Ở Q5, nhiễu 20 cm làm mean IoU giảm từ 0,630 xuống 0,361, cho thấy nhiễu điểm làm hỏng việc khớp hộp rất mạnh.
 
 ## 5. Lỗi cảm biến
 
@@ -74,7 +76,7 @@ Tính độ lệch khi yaw 2° ở khoảng cách 30 m. Đối chiếu hai cấu
 - Kết quả tính tay (m): 30 · tan 2° = 30 · 0,0349 ≈ 1,05 (với 5° thì 30 · tan 5° = 30 · 0,0875 ≈ 2,62 m)
 - Số đo thực nghiệm: easy (0,1 m, 2°): lệch pixel trung vị 39,87 px, IoU 2D 0,4392, recall sau hợp nhất 0,5285, precision sau hợp nhất 0,7831; easy (0,2 m, 5°): lệch 97,08 px, IoU 2D 0,1650, recall 0,2683, precision 0,4177. Mốc không lệch: IoU 1,0, recall 0,7805, precision 0,9231.
 
-Vì sao tịnh tiến 0,1–0,2 m ít hại hơn quay 2–5°: Lệch pixel do **tịnh tiến** bằng khoảng f·dt/Z, tức giảm theo khoảng cách. Trong CSV, chỉ dt 0,1 m (yaw 0) lệch 4,84 px (6,83 px ở dưới 20 m, 3,14 px ở từ 20 m trở lên), IoU vẫn 0,91, recall giữ nguyên 0,7805. Lệch do **quay** bằng khoảng f·tan(Δyaw), **không phụ thuộc khoảng cách**: chỉ yaw 2° lệch 34,99 px ở mọi tầm (34,98 px gần, 34,99 px xa), còn 5° lệch 87,47 px. Tức là quay 2° tương đương với tịnh tiến hàng chục cm ở khoảng cách 10 m. Trên mặt đất, sai số do quay còn tăng tuyến tính theo khoảng cách (≈ 1,05 m ở 30 m như phép tính tay), đủ để hộp LiDAR chiếu lên ảnh không còn chồng với hộp camera. Vì vậy IoU 2D tụt xuống dưới ngưỡng 0,3, bước hợp nhất bỏ nhầm xe thật và recall giảm (0,78 xuống 0,53 rồi 0,27).
+Vì sao tịnh tiến 0,1–0,2 m ít hại hơn quay 2–5°: Lệch pixel do **tịnh tiến** bằng khoảng f·dt/Z, tức giảm theo khoảng cách. Trong CSV, chỉ dt 0,1 m (yaw 0) lệch 4,84 px (6,83 px ở dưới 20 m, 3,14 px ở từ 20 m trở lên), IoU vẫn 0,91, recall giữ nguyên 0,7805. Lệch do **quay** bằng khoảng f·tan(Δyaw), **không phụ thuộc khoảng cách**. Với fx = 1000 px: 1000·tan 2° ≈ 34,92 px, khớp CSV khi chỉ có yaw 2° (34,99 px, gần 34,98 px, xa 34,99 px); 1000·tan 5° ≈ 87,49 px, khớp CSV 87,47 px. Tức là quay 2° tương đương với tịnh tiến hàng chục cm ở khoảng cách 10 m. Trên mặt đất, sai số do quay còn tăng tuyến tính theo khoảng cách (≈ 1,05 m ở 30 m như phép tính tay), đủ để hộp LiDAR chiếu lên ảnh không còn chồng với hộp camera. Vì vậy IoU 2D tụt xuống dưới ngưỡng 0,3, bước hợp nhất bỏ nhầm xe thật và recall giảm (0,78 xuống 0,53 rồi 0,27).
 
 ## 8. Hợp nhất camera và LiDAR
 
